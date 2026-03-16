@@ -1,5 +1,5 @@
 # Location of top-level MicroPython directory
-MPY_DIR = ../micropython-embed/
+MPY_DIR ?= ../micropython/
 PICO_SDK_DIR = ${MPY_DIR}/lib/pico-sdk
 
 # Name of module
