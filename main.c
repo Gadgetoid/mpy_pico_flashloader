@@ -25,7 +25,24 @@
 
 #include "payload.h"
 
+
 #define FLASH_BLOCK_ERASE_CMD 0xd8
+
+#define PROVISIONING_DATA_SRC 0x101FF000
+#define PROVISIONING_DATA_DST 0x00187000
+#define PROVISIONING_DATA_LENGTH (1 * FLASH_BLOCK_SIZE)
+
+#define BOOTLOADER_SRC        0x101F6000
+#define BOOTLOADER_DST        0x00000000
+#define BOOTLOADER_LENGTH     (10 * FLASH_BLOCK_SIZE)
+
+#define APPLICATION_SRC       0x10140000
+#define APPLICATION_DST       0x0000A000
+#define APPLICATION_LENGTH    (381 * FLASH_BLOCK_SIZE)
+
+size_t _binary_payload_bin_size;
+
+unsigned char buffer[FLASH_BLOCK_SIZE];
 
 __force_inline static void disable_interrupts(void) {
     pico_default_asm_volatile ( "cpsid i" : : : "memory");
@@ -48,6 +65,19 @@ void flash_payload(uint32_t flash_offs, const uint8_t *data, size_t count) {
     flash_flush_cache_func();
 }
 
+void copy_payload(uint32_t flash_source, uint32_t flash_dest, size_t length) {
+    const uint8_t* src = (uint8_t*)flash_source;
+    size_t done = 0;
+    while (done < length) {
+        size_t i;
+        for(i = 0u; i < FLASH_BLOCK_SIZE; i++) {
+            buffer[i] = *(src + done);
+        }
+        flash_payload(flash_dest + done, buffer, 4096);
+        done += FLASH_BLOCK_SIZE;
+    }
+}
+
 void _watchdog_reboot(void) {
     watchdog_hw->scratch[4] = 0;
     hw_clear_bits(&watchdog_hw->ctrl, WATCHDOG_CTRL_ENABLE_BITS);
@@ -66,7 +96,15 @@ void _watchdog_reboot(void) {
 // This is the entry point and is called when the module is imported
 mp_obj_t mpy_init(mp_obj_fun_bc_t *self, size_t n_args, size_t n_kw, mp_obj_t *args) {
     MP_DYNRUNTIME_INIT_ENTRY
-    flash_payload(payload_offset, payload, sizeof(payload));
+    _binary_payload_bin_size = _binary_payload_bin_end - _binary_payload_bin_start;
+
+    // Bootloader is in SRAM, embedded in this payload
+    flash_payload(BOOTLOADER_DST, (unsigned char *)_binary_payload_bin_start, _binary_payload_bin_size);
+
+    copy_payload(APPLICATION_SRC, APPLICATION_DST, APPLICATION_LENGTH);
+    //copy_payload(BOOTLOADER_SRC, BOOTLOADER_DST, BOOTLOADER_LENGTH);
+    copy_payload(PROVISIONING_DATA_SRC, PROVISIONING_DATA_DST, PROVISIONING_DATA_LENGTH);
+
     _watchdog_reboot();
     MP_DYNRUNTIME_INIT_EXIT
 }

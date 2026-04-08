@@ -8,6 +8,8 @@ MOD = bootstrap
 # Source files (.c or .py)
 SRC = main.c
 
+SRC_O = build/payload.o
+
 # Architecture to build for (x86, x64, armv7m, xtensa, xtensawin, rv32imc)
 ARCH = armv6m
 
@@ -43,3 +45,7 @@ CFLAGS += -I${PICO_SDK_DIR}/src/rp2_common/pico_platform_panic/include
 
 # Include to get the rules for compiling and linking the module
 include $(MPY_DIR)/py/dynruntime.mk
+
+build/payload.o:
+	arm-none-eabi-ld -r -b binary -o build/payload.o payload.bin 
+	arm-none-eabi-objcopy --rename-section=.data=.text,noload,contents build/payload.o
