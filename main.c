@@ -66,14 +66,15 @@ void flash_payload(uint32_t flash_offs, const uint8_t *data, size_t count) {
 }
 
 void copy_payload(uint32_t flash_source, uint32_t flash_dest, size_t length) {
-    const uint8_t* src = (uint8_t*)flash_source;
+    const uint8_t* src = (const uint8_t*)flash_source;
     size_t done = 0;
     while (done < length) {
         size_t i;
         for(i = 0u; i < FLASH_BLOCK_SIZE; i++) {
-            buffer[i] = *(src + done);
+            buffer[i] = *(src);
+            src++;
         }
-        flash_payload(flash_dest + done, buffer, 4096);
+        flash_payload(flash_dest + done, buffer, FLASH_BLOCK_SIZE);
         done += FLASH_BLOCK_SIZE;
     }
 }
@@ -101,9 +102,9 @@ mp_obj_t mpy_init(mp_obj_fun_bc_t *self, size_t n_args, size_t n_kw, mp_obj_t *a
     // Bootloader is in SRAM, embedded in this payload
     flash_payload(BOOTLOADER_DST, (unsigned char *)_binary_payload_bin_start, _binary_payload_bin_size);
 
-    copy_payload(APPLICATION_SRC, APPLICATION_DST, APPLICATION_LENGTH);
+    //copy_payload(APPLICATION_SRC, APPLICATION_DST, APPLICATION_LENGTH);
     //copy_payload(BOOTLOADER_SRC, BOOTLOADER_DST, BOOTLOADER_LENGTH);
-    copy_payload(PROVISIONING_DATA_SRC, PROVISIONING_DATA_DST, PROVISIONING_DATA_LENGTH);
+    //copy_payload(PROVISIONING_DATA_SRC, PROVISIONING_DATA_DST, PROVISIONING_DATA_LENGTH);
 
     _watchdog_reboot();
     MP_DYNRUNTIME_INIT_EXIT
