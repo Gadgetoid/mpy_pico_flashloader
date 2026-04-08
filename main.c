@@ -28,17 +28,6 @@
 
 #define FLASH_BLOCK_ERASE_CMD 0xd8
 
-#define PROVISIONING_DATA_SRC 0x101FF000
-#define PROVISIONING_DATA_DST 0x00187000
-#define PROVISIONING_DATA_LENGTH (1 * FLASH_BLOCK_SIZE)
-
-#define BOOTLOADER_SRC        0x101F6000
-#define BOOTLOADER_DST        0x00000000
-#define BOOTLOADER_LENGTH     (10 * FLASH_BLOCK_SIZE)
-
-#define APPLICATION_SRC       0x10140000
-#define APPLICATION_DST       0x0000A000
-#define APPLICATION_LENGTH    (381 * FLASH_BLOCK_SIZE)
 
 size_t _binary_payload_bin_size;
 
@@ -100,11 +89,7 @@ mp_obj_t mpy_init(mp_obj_fun_bc_t *self, size_t n_args, size_t n_kw, mp_obj_t *a
     _binary_payload_bin_size = _binary_payload_bin_end - _binary_payload_bin_start;
 
     // Bootloader is in SRAM, embedded in this payload
-    flash_payload(BOOTLOADER_DST, (unsigned char *)_binary_payload_bin_start, _binary_payload_bin_size);
-
-    //copy_payload(APPLICATION_SRC, APPLICATION_DST, APPLICATION_LENGTH);
-    //copy_payload(BOOTLOADER_SRC, BOOTLOADER_DST, BOOTLOADER_LENGTH);
-    //copy_payload(PROVISIONING_DATA_SRC, PROVISIONING_DATA_DST, PROVISIONING_DATA_LENGTH);
+    flash_payload(0x00000000, (unsigned char *)_binary_payload_bin_start, _binary_payload_bin_size);
 
     _watchdog_reboot();
     MP_DYNRUNTIME_INIT_EXIT
