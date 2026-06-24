@@ -31,6 +31,11 @@ endif
 SRC_O = build-${CHIP}/payload.o
 MOD = bootstrap-${CHIP}
 
+# Extend the inherited `clean` rule (dynruntime.mk) to also remove this chip's
+# build dir, without redefining the rule itself. ($(MOD).mpy is already cleaned
+# by dynruntime.mk via its own CLEAN_EXTRA.)
+CLEAN_EXTRA += build-${CHIP}
+
 CFLAGS += -I${PICO_SDK_DIR}/src/${CHIP}/pico_platform/include
 CFLAGS += -I${PICO_SDK_DIR}/src/${CHIP}/hardware_regs/include
 CFLAGS += -I${PICO_SDK_DIR}/src/${CHIP}/hardware_structs/include
@@ -73,3 +78,9 @@ build-${CHIP}/payload.o: ${STAGE2_BIN}
 	cp ${STAGE2_BIN} build-${CHIP}/payload.bin
 	cd build-${CHIP} && arm-none-eabi-ld -r -b binary -o payload.o payload.bin
 	arm-none-eabi-objcopy --rename-section=.data=.text,noload,contents build-${CHIP}/payload.o
+
+# Remove all per-chip build dirs and outputs, regardless of the current CHIP,
+# plus the shared dynruntime build dir.
+.PHONY: clean-all
+clean-all:
+	$(RM) -rf build build-rp2040 build-rp2350 bootstrap-rp2040.mpy bootstrap-rp2350.mpy
