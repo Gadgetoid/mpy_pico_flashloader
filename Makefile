@@ -3,31 +3,37 @@ MPY_DIR ?= ../micropython/
 PICO_SDK_DIR = ${MPY_DIR}/lib/pico-sdk
 
 # Name of module
-MOD = bootstrap
 
 # Source files (.c or .py)
 SRC = main.c
 
-SRC_O = build/payload.o
-
-# Architecture to build for (x86, x64, armv7m, xtensa, xtensawin, rv32imc)
-ARCH = armv7m
+# Target chip: RP2350 (default) or RP2040
+CHIP ?= rp2350
 
 CFLAGS = -Wno-discarded-qualifiers -DL_thumb1_case_uqi -DL_thumb1_case_shi -DL_thumb1_case_sqi -DL_udivsi3 -DL_dvmd_tls
-#CFLAGS += -DNO_PICO_PLATFORM
-CFLAGS += -DPICO_RP2350
-CFLAGS += -DPICO_PLATFORM=rp2350
-CFLAGS += -Wno-unused-function
-CFLAGS += -D__ARM_ARCH_8M_MAIN__
-CFLAGS += -Wno-return-type
 
-# For Pico pico_mem_ops
-#CFLAGS += -I${PICO_SDK_DIR}/src/host/pico_runtime/include
-#CFLAGS += -I${PICO_SDK_DIR}/src/rp2_common/pico_runtime_init/include
+ifeq (${CHIP}, rp2040)
+	ARCH = armv6m
+	CFLAGS += -DPICO_RP2040
+	# Applied after the dynruntime include below
+	CFLAGS_TARGET = -mcpu=cortex-m0plus -mthumb -march=armv6-m
+else
+	ARCH = armv7m
+	CFLAGS += -DPICO_RP2350
+	CFLAGS += -DPICO_PLATFORM=rp2350-arm-s
+	CFLAGS += -Wno-unused-function
+	CFLAGS += -D__ARM_ARCH_8M_MAIN__
+	CFLAGS += -Wno-return-type
+	# Applied after the dynruntime include below
+	CFLAGS_TARGET = -mcpu=cortex-m33 -mthumb -march=armv8-m.main+fp+dsp
+endif
 
-CFLAGS += -I${PICO_SDK_DIR}/src/rp2350/pico_platform/include
-CFLAGS += -I${PICO_SDK_DIR}/src/rp2350/hardware_regs/include
-CFLAGS += -I${PICO_SDK_DIR}/src/rp2350/hardware_structs/include
+SRC_O = build-${CHIP}/payload.o
+MOD = bootstrap-${CHIP}
+
+CFLAGS += -I${PICO_SDK_DIR}/src/${CHIP}/pico_platform/include
+CFLAGS += -I${PICO_SDK_DIR}/src/${CHIP}/hardware_regs/include
+CFLAGS += -I${PICO_SDK_DIR}/src/${CHIP}/hardware_structs/include
 
 CFLAGS += -I${PICO_SDK_DIR}/src/common/pico_base_headers/include
 
@@ -49,8 +55,21 @@ CFLAGS += -I${PICO_SDK_DIR}/src/rp2_common/pico_platform_panic/include
 # Include to get the rules for compiling and linking the module
 include $(MPY_DIR)/py/dynruntime.mk
 
-CFLAGS += -mcpu=cortex-m33 -mthumb -march=armv8-m.main+fp+dsp
+# Override the arch flags chosen by dynruntime.mk with the exact CPU/profile
+CFLAGS += ${CFLAGS_TARGET}
 
-build/payload.o:
-	arm-none-eabi-ld -r -b binary -o build/payload.o payload.bin 
-	arm-none-eabi-objcopy --rename-section=.data=.text,noload,contents build/payload.o
+# Stage2 flashloader, built for the same chip via its own CMake project
+STAGE2_DIR = build-${CHIP}/stage2
+STAGE2_BIN = ${STAGE2_DIR}/flashloader_stage2.bin
+
+${STAGE2_BIN}: stage2/main.c stage2/CMakeLists.txt
+	cmake -S stage2 -B ${STAGE2_DIR} -DCHIP=${CHIP}
+	cmake --build ${STAGE2_DIR}
+
+# ld derives the _binary_payload_bin_* symbols (used in main.c) from the input
+# filename, so the stage2 output must be presented to ld as a file literally
+# named "payload.bin", with ld run from that directory.
+build-${CHIP}/payload.o: ${STAGE2_BIN}
+	cp ${STAGE2_BIN} build-${CHIP}/payload.bin
+	cd build-${CHIP} && arm-none-eabi-ld -r -b binary -o payload.o payload.bin
+	arm-none-eabi-objcopy --rename-section=.data=.text,noload,contents build-${CHIP}/payload.o

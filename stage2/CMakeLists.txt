@@ -1,7 +1,18 @@
 cmake_minimum_required(VERSION 3.12)
 
-set(PICO_PLATFORM rp2350-arm-s)
-set(PICO_BOARD pico2_w)
+# Target chip: rp2350 (default) or rp2040
+# Build for RP2040 with: cmake -DCHIP=rp2040 ..
+if(NOT DEFINED CHIP)
+    set(CHIP rp2350)
+endif()
+
+if(CHIP STREQUAL "rp2040")
+    set(PICO_PLATFORM rp2040)
+    set(PICO_BOARD pico_w)
+else()
+    set(PICO_PLATFORM rp2350-arm-s)
+    set(PICO_BOARD pico2_w)
+endif()
 
 include(pico_sdk_import.cmake)
 
