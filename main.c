@@ -33,9 +33,9 @@ size_t _binary_payload_bin_size;
 
 unsigned char buffer[FLASH_BLOCK_SIZE];
 
-__force_inline static void disable_interrupts(void) {
+/*__force_inline static void disable_interrupts(void) {
     pico_default_asm_volatile ( "cpsid i" : : : "memory");
-}
+}*/
 
 void flash_payload(uint32_t flash_offs, const uint8_t *data, size_t count) {
     rom_connect_internal_flash_fn connect_internal_flash_func = (rom_connect_internal_flash_fn)rom_func_lookup_inline(ROM_FUNC_CONNECT_INTERNAL_FLASH);

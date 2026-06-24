@@ -18,7 +18,7 @@ add_executable(flashloader_stage2
     main.c
 )
 
-pico_set_binary_type(flashloader_stage2 no_flash)
+pico_set_binary_type(flashloader_stage2 copy_to_ram)
 
 # Don't forget to link the libraries you need!
 target_link_libraries(flashloader_stage2
